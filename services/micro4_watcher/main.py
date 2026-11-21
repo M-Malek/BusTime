@@ -44,19 +44,19 @@ def main_check_ztm_loop():
         print("Debug: checking ztm")
         # 4.1 Check ztm logic to determinate, if we need to update S3 bucket
         if check_ztm_logic():
-            print("Debug: new schedules on ZTM site")
+            # print("Debug: new schedules on ZTM site")
             # check_ztm_logic = True
             # We have new entry with new schedules data for today
             # or entry with schedules for today has been modified
             # We need to create statistic and update data
             # Create message for statistic
-            print("Debug: sending message statistic!")
+            # print("Debug: sending message statistic!")
             create_message_statistic()
             # Create message for a new data
-            print("Debug: sending message schedules!")
+            # print("Debug: sending message schedules!")
             create_message_schedules()
         else:
-            print("Debug: no new schedules on ZTM site")
+            # print("Debug: no new schedules on ZTM site")
             # check_ztm_logic = False
             # We don't have any new schedules, so create normal statistic
             create_message_statistic()

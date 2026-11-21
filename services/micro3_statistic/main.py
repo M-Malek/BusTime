@@ -5,7 +5,7 @@ Micro3 - creating lines statistics
 
 from dotenv import load_dotenv
 from src.micro_jobs import job_statistic
-
+from ztm_tools.sqs.consume.consumer import message_consumer
 
 load_dotenv("config.env")
 
@@ -16,9 +16,9 @@ FUNCTION_MAP = {
 
 
 def main():
-    #message_consumer('m3', 'events', FUNCTION_MAP)
+    message_consumer('m3', 'events', FUNCTION_MAP)
     #data = download_s3_data("1")
-    job_statistic()
+    #job_statistic()
 
 if __name__ == "__main__":
     main()
