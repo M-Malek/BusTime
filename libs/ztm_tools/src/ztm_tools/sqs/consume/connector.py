@@ -4,7 +4,6 @@ Main function to connect to SQS Messages queue
 """
 import boto3
 from os import getenv
-from ztm_tools.logging.logger import main_logger
 
 def sqs_connector():
     """
@@ -13,24 +12,17 @@ def sqs_connector():
     :return: dict, all messages from SQS queue for given worker
     """
 
-    messages = []
     attempts = 3
-    # 1. Establish connection with SQS with 3 attempts
-    for i in range(0, 4):
+    last_error = None
+    for _ in range(attempts):
         try:
-            sqs = boto3.client(
+            return boto3.client(
                 "sqs",
                 endpoint_url=getenv("S3_ENDPOINT"),
-                region_name="elasticmq",
-                aws_access_key_id="x",
-                aws_secret_access_key="x"
+                region_name=getenv("SQS_REGION_NAME", "elasticmq"),
+                aws_access_key_id=getenv("AWS_ACCESS_KEY_ID", "x"),
+                aws_secret_access_key=getenv("AWS_SECRET_ACCESS_KEY", "x"),
             )
         except Exception as e:
-            main_logger("error", f"Error connecting to SQS: {e}")
-            attempts -= 1
-
-    if attempts == 0:
-        main_logger("error", f"Connection to SQS failed.")
-        return Exception
-    else:
-        return sqs
+            last_error = e
+    raise ConnectionError(f"Could not create SQS client after {attempts} attempts") from last_error

@@ -10,25 +10,26 @@ def sqs_message_reader(sqs, queue, worker):
     :param sqs: sqs connection
     :param queue: str, name of the queue to read messages
     :param worker: str, name of the worker
-    :return: list with all messages
+    :return: one message for this worker, or None if none is currently available
     """
-    while True:
-        queue_url = sqs.get_queue_url(QueueName=queue)["QueueUrl"]
-        response = sqs.receive_message(
-            QueueUrl=queue_url,
-            MaxNumberOfMessages=1,
-            WaitTimeSeconds=5
-        )
-        # 2. Check if there is any message
-        batch = response.get("Messages", [])
-
-        # If there is no message - break
-        if not batch:
-            break
-
-        # 3. Check if message is for given worker and return it
-        message = batch[0]
+    queue_url = sqs.get_queue_url(QueueName=queue)["QueueUrl"]
+    response = sqs.receive_message(
+        QueueUrl=queue_url,
+        MaxNumberOfMessages=10,
+        WaitTimeSeconds=5,
+        # Give long-running statistics jobs time to finish before redelivery.
+        VisibilityTimeout=43200,
+    )
+    for message in response.get("Messages", []):
         body = loads(message["Body"])
-
-        if body["worker"] == worker:
+        if body.get("worker") == worker:
             return message
+        sqs.change_message_visibility(
+            QueueUrl=queue_url,
+            ReceiptHandle=message["ReceiptHandle"],
+            VisibilityTimeout=30,
+        )
+
+    # Messages for other workers stay in the queue and become visible again
+    # after the visibility timeout. SQS does not support filtering by JSON body.
+    return None

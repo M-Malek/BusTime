@@ -4,8 +4,8 @@ from dotenv import load_dotenv
 from src.logic.stoptime_watcher_logic import check_ztm_logic
 # from src.logic.stoptime_watcher_logic import ztm_watcher_logic,
 from ztm_tools.sqs.accomplish_work import accomplish_all_works
-from ztm_tools.sqs.error_message_handler import error_message_handler
 from ztm_tools.sqs.check_jobs_status import check_jobs_status
+from ztm_tools.sqs.error_message_handler import error_message_handler
 from src.s3_checking.checker import s3_checker
 from src.s3_checking.s3_connect import s3_connect
 from src.s3_messaging.create_message_statistic import create_message_statistic
@@ -14,6 +14,7 @@ import asyncio
 from ztm_tools.mongo_tools.check_message_accomplished import check_message_accomplished
 from ztm_tools.mongo_tools.mongo_connect import create_mongo_connection
 from ztm_tools.logging.logger import main_logger
+from src.logic.chcek_no_active import check_no_active
 import os
 import time
 
@@ -27,6 +28,7 @@ def main_check_ztm_loop():
     """
     print("Debug: checking S3")
     s3_status = s3_checker(s3_connect())
+    check_no_active()
     if s3_status:
         # 3.1.1 Send message to download new data
         # 3.1.2 Wait for message with succeed, then log task accomplished
@@ -44,8 +46,6 @@ def main_check_ztm_loop():
         print("Debug: checking ztm")
         # 4.1 Check ztm logic to determinate, if we need to update S3 bucket
         if check_ztm_logic():
-            # print("Debug: new schedules on ZTM site")
-            # check_ztm_logic = True
             # We have new entry with new schedules data for today
             # or entry with schedules for today has been modified
             # We need to create statistic and update data
@@ -56,8 +56,6 @@ def main_check_ztm_loop():
             # print("Debug: sending message schedules!")
             create_message_schedules()
         else:
-            # print("Debug: no new schedules on ZTM site")
-            # check_ztm_logic = False
             # We don't have any new schedules, so create normal statistic
             create_message_statistic()
 
@@ -65,14 +63,13 @@ def main():
     while True:
         # 1. Check microservices status from status SQS
         check_jobs_status(os.getenv("MONGO_URI"))
-        # 2. Handle catch errors
-        error_message_handler()
-        # 3. Check ZTM site and check if S3 has data
+        error_message_handler(os.getenv("MONGO_URI"))
+        # 2. Check ZTM site and S3 state
         main_check_ztm_loop()
-
+        time.sleep(1800)
         # Only for tests:
-        print("Debug: going to sleep")
-        time.sleep(600)
+        # print("Debug: going to sleep")
+        # time.sleep(600)
         # FUNCTION READY FOR MAIN TEST - up and running!
         """
         !!!!tutaj!!!!!

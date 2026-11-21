@@ -1,55 +1,63 @@
-from pymongo import MongoClient
-from ztm_tools.logging.logger import main_logger
 from datetime import datetime
 
-def check_jobs_status(mongo_uri):
-    """
-    Check micoservices searching for errors
-    :return: Errors log
-    """
-    """
-    Sprawdź status wiadomości z kolekcji status
-    Sprawdź czy są jakieś wiadomości w kolekcji errors
-    zwróć log ze statusem informacji na temat ilości wiadomości wykonanych i z błędem
-    """
-    # Connect to Mongo
-    con = MongoClient(mongo_uri)
-    # Check collection Events
-    con_events = con["Poznan"]["Events"]
-    error_in_events = con_events.find({"status": "error"})
-    error_in_events_count = con_events.count_documents({"status": "error"})
-    if error_in_events:
-        # events_message = f"Founded {error_in_events.count_collection({})} errors"
-        # events_errors_id = []
-        # for event_error in error_in_events:
-        #     events_errors_id.append(event_error["_id"])
-        main_logger("info", f"Founded {error_in_events_count} errors")
-    else:
-        main_logger("info", "No errors in Events found")
-        # events_message = "No errors in Events found"
-    con_status = con["Poznań"]["Status"]
-    error_in_status = con_status.find({"status": "error"})
-    error_in_status_count = con_status.count_documents({"status": "error"})
-    if error_in_status:
-        # status_message = "Found {len(error_in_status)} errors"
-        # status_errors_id = []
-        # for status_error in error_in_status:
-        #     status_errors_id.append(status_error["_id"])
-        main_logger("info", f"Found {error_in_status_count} errors")
-    else:
-        main_logger("info", "No errors in Status found")
-        # status_message = "No errors in Status found"
+from pymongo import MongoClient
 
-    con_log = con["Poznan"]["Logs"]
-    total_errors = error_in_events_count + error_in_status_count
-    log_message = {
-        "date": datetime.now(),
-        "total_errors": total_errors,
-        "events_errors": error_in_events_count,
-        "status_errors": error_in_status_count,
-    }
-    main_logger("info", f"Total errors: {total_errors}, "
-                        f"statuses: {error_in_status_count}, "
-                        f"events: {error_in_events_count}")
-    con_log.insert_one(log_message)
-    con.close()
+from ztm_tools.logging.logger import main_logger
+from ztm_tools.sqs.consume.connector import sqs_connector
+from json import loads
+
+
+def check_jobs_status(mongo_uri):
+    """Summarize task outcomes stored by the SQS consumers."""
+    con = MongoClient(mongo_uri)
+    try:
+        # Drain task outcome reports so the status queue does not grow forever.
+        sqs = sqs_connector()
+        status_queue_url = sqs.get_queue_url(QueueName="status")["QueueUrl"]
+        while True:
+            response = sqs.receive_message(
+                QueueUrl=status_queue_url,
+                MaxNumberOfMessages=10,
+                WaitTimeSeconds=1,
+            )
+            messages = response.get("Messages", [])
+            if not messages:
+                break
+            for message in messages:
+                status = loads(message["Body"])
+                con["Poznan"]["Status"].insert_one(status)
+                sqs.delete_message(
+                    QueueUrl=status_queue_url,
+                    ReceiptHandle=message["ReceiptHandle"],
+                )
+
+        events = con["Poznan"]["Events"]
+        failed_count = events.count_documents({"status": "failed"})
+        pending_count = events.count_documents({"status": "pending"})
+        accomplished_count = events.count_documents({"status": "accomplished"})
+
+        for task in events.find(
+            {"status": "failed"},
+            {"_id": 0, "task_id": 1, "worker": 1, "error": 1},
+        ):
+            main_logger(
+                "error",
+                f"Task {task.get('task_id')} for {task.get('worker')} failed: "
+                f"{task.get('error')}",
+            )
+
+        report = {
+            "date": datetime.now(),
+            "failed_tasks": failed_count,
+            "pending_tasks": pending_count,
+            "accomplished_tasks": accomplished_count,
+        }
+        main_logger(
+            "info",
+            f"Task status totals: failed={failed_count}, pending={pending_count}, "
+            f"accomplished={accomplished_count}",
+        )
+        con["Poznan"]["Logs"].insert_one(report)
+        return report
+    finally:
+        con.close()

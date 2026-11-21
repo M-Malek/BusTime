@@ -15,6 +15,6 @@ def create_message_statistic():
     con = create_mongo_connection(getenv("MONGO_URI"))
     task_collection = con["Poznan"]["Events"]
     # sqs = s3_connect("S3_EVENTS_QUEUE")
-    message_producer(task_collection,  "m4", "m3", payload, "Events")
+    message_producer(task_collection, "m4", "m3", payload, "events")
     main_logger("info", "Created message statistic")
     con.close()
