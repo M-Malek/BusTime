@@ -59,6 +59,14 @@ def main_check_ztm_loop():
             # We don't have any new schedules, so create normal statistic
             create_message_statistic()
 
+def test_main():
+    """Test main function - only form using with local Docker container"""
+    from time import sleep
+    check_jobs_status(os.getenv("MONGO_URI"))
+    error_message_handler(os.getenv("MONGO_URI"))
+    main_check_ztm_loop()
+    sleep(1800)
+
 def main():
     while True:
         # 1. Check microservices status from status SQS
@@ -66,10 +74,7 @@ def main():
         error_message_handler(os.getenv("MONGO_URI"))
         # 2. Check ZTM site and S3 state
         main_check_ztm_loop()
-        time.sleep(1800)
-        # Only for tests:
-        # print("Debug: going to sleep")
-        # time.sleep(600)
+
         # FUNCTION READY FOR MAIN TEST - up and running!
         """
         !!!!tutaj!!!!!
@@ -106,5 +111,4 @@ def main():
         """
 
 if __name__ == "__main__":
-    main()
-
+    test_main()

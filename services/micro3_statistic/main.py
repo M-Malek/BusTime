@@ -20,5 +20,11 @@ def main():
     #data = download_s3_data("1")
     #job_statistic()
 
+def test_main():
+    """Test main function - only form using with local Docker container"""
+    from time import sleep
+    message_consumer('m3', 'events', FUNCTION_MAP)
+    sleep(600)
+
 if __name__ == "__main__":
     main()

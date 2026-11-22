@@ -67,6 +67,11 @@ def main():
     #job_schedules("https://www.ztm.poznan.pl/pl/dla-deweloperow/getGTFSFile/?file=20261010_20261031.zip")
     #job_shapes("https://www.ztm.poznan.pl/pl/dla-deweloperow/getGTFSFile/?file=20261010_20261031.zip")
 
+def test_main():
+    """Test main function - only form using with local Docker container"""
+    import time
+    message_consumer("m2", "events", FUNCTION_MAP)
+    time.sleep(600)
 if __name__ == "__main__":
-    main()
+    test_main()
     # consume()
