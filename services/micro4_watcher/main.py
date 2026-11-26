@@ -63,7 +63,7 @@ def test_main():
     """Test main function - only form using with local Docker container"""
     from time import sleep
     check_jobs_status(os.getenv("MONGO_URI"))
-    error_message_handler(os.getenv("MONGO_URI"))
+    error_message_handler()
     main_check_ztm_loop()
     sleep(1800)
 

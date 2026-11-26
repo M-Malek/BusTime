@@ -4,6 +4,30 @@ Main function to connect to SQS Messages queue
 """
 import boto3
 from os import getenv
+from urllib.parse import urlsplit, urlunsplit
+
+
+def get_queue_url(sqs, queue_name):
+    """Resolve a queue URL using the configured endpoint host.
+
+    ElasticMQ may return a URL containing its bind address (0.0.0.0), which
+    is not reachable from another container. Keep its path but use the host
+    configured on the SQS client.
+    """
+    queue_url = sqs.get_queue_url(QueueName=queue_name)["QueueUrl"]
+    endpoint_url = getattr(getattr(sqs, "meta", None), "endpoint_url", None)
+    if not endpoint_url:
+        return queue_url
+
+    queue_parts = urlsplit(queue_url)
+    endpoint_parts = urlsplit(endpoint_url)
+    return urlunsplit((
+        endpoint_parts.scheme,
+        endpoint_parts.netloc,
+        queue_parts.path,
+        queue_parts.query,
+        queue_parts.fragment,
+    ))
 
 def sqs_connector():
     """
@@ -18,7 +42,7 @@ def sqs_connector():
         try:
             return boto3.client(
                 "sqs",
-                endpoint_url=getenv("S3_ENDPOINT"),
+                endpoint_url=getenv("SQS_ENDPOINT", "http://localhost:9324"),
                 region_name=getenv("SQS_REGION_NAME", "elasticmq"),
                 aws_access_key_id=getenv("AWS_ACCESS_KEY_ID", "x"),
                 aws_secret_access_key=getenv("AWS_SECRET_ACCESS_KEY", "x"),

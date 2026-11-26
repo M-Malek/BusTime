@@ -3,6 +3,7 @@ Read all messages from SQS queue for given worker
 :author: @M-Malek
 """
 from json import loads
+from ztm_tools.sqs.consume.connector import get_queue_url
 
 def sqs_message_reader(sqs, queue, worker):
     """
@@ -12,7 +13,7 @@ def sqs_message_reader(sqs, queue, worker):
     :param worker: str, name of the worker
     :return: one message for this worker, or None if none is currently available
     """
-    queue_url = sqs.get_queue_url(QueueName=queue)["QueueUrl"]
+    queue_url = get_queue_url(sqs, queue)
     response = sqs.receive_message(
         QueueUrl=queue_url,
         MaxNumberOfMessages=10,

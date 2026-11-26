@@ -99,6 +99,7 @@ def job_schedules(url):
         config=config
     )
     stoptimes_data = zip_parser(url)
+    job_shapes(url)
     save_data(s3, stoptimes_data)
 
 def job_empty():

@@ -108,34 +108,33 @@ def organize_documents_state(actual_entry_id=None):
     """
     mongo_con = create_mongo_connection(getenv("MONGO_URI"))
     collection = mongo_con["Poznan"]["Stop_times_arch"]
-    db = mongo_con["Poznan"]
-    # print(db.list_collection_names())
-    # print("Collection:", collection.name)
-    # print("Count", collection.count_documents({}))
-    all_documents = collection.find({})
-    if actual_entry_id is None:
-        # There is no 'active' document, we need to find document which should be now active
-        # Prepare data for data_range_sorter:
-        prepared_documents = []
-        for document in all_documents:
-            # print(document['_id'])
-            prepared_documents.append((document["_id"], document["file_name"]))
-        # Find proper entry (entry which should be now active)
-        actual_active = data_range_sorter(datetime.strftime(datetime.now(), "%Y%m%d"), prepared_documents)
-        # Update entry in collection to set it as active
-        collection.update_one({"_id": actual_active[0]}, {"$set": {"state": "active"}})
+    all_documents = list(collection.find({}))
+    active = collection.find_one({"_id": actual_entry_id}) if actual_entry_id is not None else None
+
+    if active is None and all_documents:
+        prepared_documents = [
+            (document["_id"], document["file_name"])
+            for document in all_documents
+        ]
+        actual_active = data_range_sorter(
+            datetime.strftime(datetime.now(), "%Y%m%d"), prepared_documents
+        )
+        if actual_active != ("noID", "noDatesRange"):
+            active = collection.find_one({"_id": actual_active[0]})
+
+    if active is None:
+        main_logger("error", "Cannot organize Stop_times_arch: no active schedule could be selected")
+        mongo_con.close()
+        return
+
+    collection.update_one({"_id": active["_id"]}, {"$set": {"state": "active"}})
     for document in all_documents:
-        # if document["state"] == "archival":
-        #     continue
-        if document["_id"] == actual_entry_id:
-            document["state"] = "active"
-            collection.update_one({"_id": document["_id"]}, {"$set": {"state": "active"}})
+        if document["_id"] == active["_id"]:
+            continue
         else:
-            active = collection.find_one({"state": 'active'})
-            # newer_as_active - bool: True if examined document has 'began_at' date greater than document
-            # with status 'active'
+            # Compare each schedule against the selected active schedule.
             newer_as_active = (datetime.strptime(document["began_at"], "%Y%m%d") >
-                               datetime.strptime(active['began_at'], "%Y%m%d"))
+                               datetime.strptime(active["began_at"], "%Y%m%d"))
             #print(f"Debug: newer_as_active: {newer_as_active}: {document['file_name']}")
             #if document["began_at"] > datetime.now().strftime("%Y%m%d"):
             if newer_as_active:

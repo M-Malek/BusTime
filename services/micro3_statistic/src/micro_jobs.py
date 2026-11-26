@@ -79,8 +79,8 @@ def job_statistic():
         )
         save_result = save_calculations(calculations)
         reporter()
-        # if save_result is not None and save_result.acknowledged:
-        #     delete_processed_vehicle_documents([item["_id"] for item in vehicles])
+        if save_result is not None and save_result.acknowledged:
+            delete_processed_vehicle_documents([item["_id"] for item in vehicles])
 
     # 4. Calculate line statistic from all saved TripProgress records.
     trips = trips_data_importer()

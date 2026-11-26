@@ -2,7 +2,7 @@
 Main function to collect and handle SQS Messages
 :author: @M-Malek
 """
-from ztm_tools.sqs.consume.connector import sqs_connector
+from ztm_tools.sqs.consume.connector import get_queue_url, sqs_connector
 from ztm_tools.sqs.consume.reader import sqs_message_reader
 from ztm_tools.sqs.consume.operation_decoder import operation_decoder
 from ztm_tools.sqs.consume.error_handler import error_handler
@@ -24,7 +24,8 @@ def message_consumer(worker, queue, function_map):
 
     queue = queue.lower()
     sqs = sqs_connector()
-    queue_url = sqs.get_queue_url(QueueName=queue)["QueueUrl"]
+    queue_url = get_queue_url(sqs, queue)
+    main_logger("info", f"Worker {worker} connected to SQS queue {queue}; waiting for messages")
     while True:
         message = None
         try:
@@ -59,7 +60,7 @@ def message_consumer(worker, queue, function_map):
             status_message = {**body, "status": "accomplished", "error": None}
             if not already_accomplished:
                 set_work_done_in_mongo(task_id, "accomplished")
-            status_queue_url = sqs.get_queue_url(QueueName="status")["QueueUrl"]
+            status_queue_url = get_queue_url(sqs, "status")
             sqs.send_message(
                 QueueUrl=status_queue_url,
                 MessageBody=dumps(status_message, default=str),

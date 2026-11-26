@@ -11,7 +11,7 @@ def test_connector_uses_project_sqs_configuration(monkeypatch):
         calls.append((service_name, kwargs))
         return expected_client
 
-    monkeypatch.setenv("S3_ENDPOINT", "http://localhost:9324")
+    monkeypatch.setenv("SQS_ENDPOINT", "http://localhost:9324")
     monkeypatch.setenv("SQS_REGION_NAME", "elasticmq")
     monkeypatch.setenv("AWS_ACCESS_KEY_ID", "test-key")
     monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "test-secret")
