@@ -8,9 +8,9 @@ def calculate_statistic(current_trip, schedules_df, observations=None):
     :return: current_calc: TripProgress object with statistic calculations added
     """
     # Take only detected stops
-    detected_stops = list(
-        current_trip.detected_stops if observations is None else observations
-    )
+    # Recalculate from the complete trip history on every run. `observations`
+    # may contain only the latest input batch and is kept for API compatibility.
+    detected_stops = list(current_trip.detected_stops or [])
     # Take current schedule of examined trip_id
     current_schedule = schedules_df.loc[current_trip.trip_id]["routes"]["trip_data"]
     current_trip.all_stops_count = len(current_schedule)
@@ -126,24 +126,46 @@ def calculate_statistic(current_trip, schedules_df, observations=None):
                 (stop for stop in detected_stops if stop.get("delay") is not None),
                 key=lambda stop: stop["delay"],
             )
-            max_delay_index = detected_stops.index(max_delay_stop)
-            previous_stop = (
-                detected_stops[max_delay_index - 1]
-                if max_delay_index > 0
-                else None
-            )
-            previous_stop_id = (
-                previous_stop.get(
-                    "referenced_stop_id",
-                    previous_stop.get("reference_stop_id", previous_stop.get("stop_id")),
-                )
-                if previous_stop is not None
-                else None
-            )
             max_delay_stop_id = max_delay_stop.get(
                 "referenced_stop_id",
                 max_delay_stop.get("reference_stop_id", max_delay_stop.get("stop_id")),
             )
+
+            # Prefer the immediately preceding scheduled stop. This works even
+            # when the largest-delay observation is the first item in a new batch.
+            max_sequence = max_delay_stop.get("sequence")
+            max_schedule_index = next(
+                (
+                    index
+                    for index, scheduled_stop in enumerate(current_schedule)
+                    if max_sequence is not None
+                    and scheduled_stop["seq"] == max_sequence
+                ),
+                None,
+            )
+            if max_schedule_index is None:
+                max_schedule_index = next(
+                    (
+                        index
+                        for index, scheduled_stop in enumerate(current_schedule)
+                        if scheduled_stop["stop_id"] == max_delay_stop_id
+                    ),
+                    None,
+                )
+
+            if max_schedule_index is not None and max_schedule_index > 0:
+                previous_stop_id = current_schedule[max_schedule_index - 1]["stop_id"]
+            else:
+                max_delay_index = detected_stops.index(max_delay_stop)
+                previous_stop_id = None
+                if max_delay_index > 0:
+                    previous_stop = detected_stops[max_delay_index - 1]
+                    previous_stop_id = previous_stop.get(
+                        "referenced_stop_id",
+                        previous_stop.get(
+                            "reference_stop_id", previous_stop.get("stop_id")
+                        ),
+                    )
             current_trip.biggest_delay_between = (
                 previous_stop_id,
                 max_delay_stop_id,

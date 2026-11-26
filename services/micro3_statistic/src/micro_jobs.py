@@ -10,7 +10,10 @@ from src.mongo_service.vehicle_location_importer import (
 )
 from src.data_processing.process_trip import process_trip
 from src.data_processing.calculate_statistic import calculate_statistic
-from src.mongo_service.save_calculations import save_calculations
+from src.mongo_service.save_calculations import (
+    save_calculations,
+    save_vehicle_cursor,
+)
 from ztm_tools.s3_manager.download_data.file_downloader import download_data_lines
 from src.mongo_service.trips_data_importer import trips_data_importer
 from src.mongo_service.take_mongo_data import take_mongo_data
@@ -77,10 +80,29 @@ def job_statistic():
             schedules_df,
             observations=processed_trip.new_observations,
         )
-        save_result = save_calculations(calculations)
+        save_result = save_calculations(
+            calculations,
+            include_vehicle_cursor=False,
+        )
         reporter()
         if save_result is not None and save_result.acknowledged:
-            delete_processed_vehicle_documents([item["_id"] for item in vehicles])
+            document_ids = [item["_id"] for item in vehicles]
+            deleted_count = delete_processed_vehicle_documents(document_ids)
+            if deleted_count == len(document_ids):
+                cursor_result = save_vehicle_cursor(calculations)
+                if (
+                    cursor_result is None
+                    or not cursor_result.acknowledged
+                    or cursor_result.matched_count != 1
+                ):
+                    raise RuntimeError(
+                        f"Could not save vehicle cursor for trip_id={trip_id}"
+                    )
+            else:
+                raise RuntimeError(
+                    f"Deleted {deleted_count} of {len(document_ids)} Vehicles "
+                    f"documents for trip_id={trip_id}"
+                )
 
     # 4. Calculate line statistic from all saved TripProgress records.
     trips = trips_data_importer()

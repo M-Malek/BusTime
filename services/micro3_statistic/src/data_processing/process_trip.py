@@ -76,7 +76,26 @@ def process_trip(trip, schedules_df, current_trip=None, new_cursor=None):
     # Keep a single persistent observation list. The caller calculates and
     # persists this object only after the whole input batch was processed.
     current_trip.new_observations = list(observation_points or [])
-    current_trip.detected_stops.extend(current_trip.new_observations)
+    existing_signatures = {
+        (
+            item.get("observation_time"),
+            item.get("referenced_stop_id", item.get("stop_id")),
+            item.get("lat"),
+            item.get("lng"),
+        )
+        for item in current_trip.detected_stops
+    }
+    new_signatures = set()
+    for observation in current_trip.new_observations:
+        signature = (
+            observation.get("observation_time"),
+            observation.get("referenced_stop_id", observation.get("stop_id")),
+            observation.get("lat"),
+            observation.get("lng"),
+        )
+        if signature not in existing_signatures and signature not in new_signatures:
+            current_trip.detected_stops.append(observation)
+            new_signatures.add(signature)
     if new_cursor is not None:
         current_trip.last_processed_vehicle_timestamp = new_cursor["timestamp"]
         current_trip.last_processed_vehicle_id = new_cursor["_id"]
