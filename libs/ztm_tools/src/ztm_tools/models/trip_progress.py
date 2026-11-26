@@ -35,6 +35,9 @@ class TripProgress:
         self.all_stops_count = len(stops or [])
         self.accomplished_stops_count = accomplished_stops_count
 
+        self.total_avg_delay = int()
+        self.total_mean_delay = int()
+        self.biggest_delay_between = tuple()
         #self.current_stop_seq = None
         #self.detected_stops = []
 
@@ -64,6 +67,9 @@ class TripProgress:
             "last_processed_vehicle_timestamp": self.last_processed_vehicle_timestamp,
             "last_processed_vehicle_id": self.last_processed_vehicle_id,
             "status": self.status,
+            "total_delay_avg": self.total_avg_delay,
+            "total_mean_delay": self.total_mean_delay,
+            "biggest_delay_between": self.biggest_delay_between,
         }
 
     @classmethod

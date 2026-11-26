@@ -33,6 +33,11 @@ def calculate_statistic(current_trip, schedules_df, observations=None):
     # Sort detected_stops by time of measurment
     detected_stops = sorted(detected_stops, key=lambda x: x["observation_time"])
 
+    # Reset aggregate delay statistics before calculating them for this run.
+    current_trip.total_avg_delay = 0
+    current_trip.total_mean_delay = 0
+    current_trip.biggest_delay_between = tuple()
+
     # Iterate through detected stops in detected_stops
     for stop in detected_stops:
         # Take id of detected stop
@@ -98,6 +103,52 @@ def calculate_statistic(current_trip, schedules_df, observations=None):
         # print(stop_delay)
         # print(stop)
 
+    # Calculate aggregate delays only after at least three observations.
+    if len(detected_stops) >= 3:
+        delays = [
+            stop["delay"]
+            for stop in detected_stops
+            if stop.get("delay") is not None
+        ]
+        if delays:
+            current_trip.total_avg_delay = sum(delays) / len(delays)
+
+            sorted_delays = sorted(delays)
+            middle = len(sorted_delays) // 2
+            if len(sorted_delays) % 2:
+                current_trip.total_mean_delay = sorted_delays[middle]
+            else:
+                current_trip.total_mean_delay = (
+                    sorted_delays[middle - 1] + sorted_delays[middle]
+                ) / 2
+
+            max_delay_stop = max(
+                (stop for stop in detected_stops if stop.get("delay") is not None),
+                key=lambda stop: stop["delay"],
+            )
+            max_delay_index = detected_stops.index(max_delay_stop)
+            previous_stop = (
+                detected_stops[max_delay_index - 1]
+                if max_delay_index > 0
+                else None
+            )
+            previous_stop_id = (
+                previous_stop.get(
+                    "referenced_stop_id",
+                    previous_stop.get("reference_stop_id", previous_stop.get("stop_id")),
+                )
+                if previous_stop is not None
+                else None
+            )
+            max_delay_stop_id = max_delay_stop.get(
+                "referenced_stop_id",
+                max_delay_stop.get("reference_stop_id", max_delay_stop.get("stop_id")),
+            )
+            current_trip.biggest_delay_between = (
+                previous_stop_id,
+                max_delay_stop_id,
+            )
+
     # Update data in current_trip object of TripProgress class:
     # Update detected_stops by delay between points:
     # Update information about last stop:
@@ -134,7 +185,7 @@ def calculate_statistic(current_trip, schedules_df, observations=None):
         current_trip.status = "COMPLETED"
 
     # Debug:
-    print(current_trip.to_dict())
+    #print(current_trip.to_dict())
     return current_trip
 
 """
